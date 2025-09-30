@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Hello Rafey — Voice Unlock Demo</title>
+<style>
+  :root{
+    --bg:#0f1724; --card:#0b1220; --accent:#0ea5ff; --text:#e6eef8;
+  }
+  *{box-sizing:border-box;font-family:Inter, system-ui, sans-serif}
+  body{margin:0;min-height:100vh;background:
+    linear-gradient(180deg,#071024 0%, #07192b 60%), radial-gradient(800px 400px at 10% 10%, rgba(14,165,255,0.06), transparent);
+    color:var(--text);display:flex;align-items:center;justify-content:center;padding:40px}
+  .wrap{width:100%;max-width:880px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:16px;padding:28px;box-shadow:0 8px 40px rgba(2,6,23,0.7);border:1px solid rgba(255,255,255,0.03)}
+  h1{margin:0 0 8px;font-size:20px}
+  p.lead{margin:0 0 20px;color:rgba(230,238,248,0.75)}
+  .row{display:flex;gap:16px;flex-wrap:wrap}
+  .card{flex:1 1 320px;background:var(--card);padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+  label{display:block;font-size:13px;color:rgba(230,238,248,0.8);margin-bottom:8px}
+  input[type="password"], input[type="text"]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.05);background:rgba(255,255,255,0.02);color:var(--text);outline:none}
+  .controls{display:flex;gap:8px;margin-top:12px}
+  button{background:var(--accent);border:none;padding:10px 14px;border-radius:10px;color:#002032;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(14,165,255,0.12)}
+  .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--text);font-weight:600}
+  .mic{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.02);cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+  .status{margin-top:12px;font-size:13px;color:rgba(230,238,248,0.75)}
+  .bubble{position:relative;margin-top:18px;min-height:86px;display:flex;align-items:center;justify-content:center}
+  .hello{font-size:28px;font-weight:800;letter-spacing:0.6px}
+  /* OK-boss animation */
+  .ok-wrap{position:relative;margin-top:18px;display:flex;align-items:center;justify-content:center;height:90px}
+  .ok-bubble{background:var(--accent);color:#001522;padding:14px 22px;border-radius:999px;font-weight:800;transform:translateY(24px);opacity:0;box-shadow:0 10px 30px rgba(14,165,255,0.18)}
+  .ok-bubble.show{animation:popUp 700ms cubic-bezier(.2,.9,.3,1) forwards}
+  @keyframes popUp{
+    0%{transform:translateY(24px) scale(.92);opacity:0}
+    60%{transform:translateY(-8px) scale(1.04);opacity:1}
+    100%{transform:translateY(0) scale(1)}
+  }
+  /* Dashboard */
+  .dashboard{display:none;margin-top:18px;padding:16px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));border:1px solid rgba(255,255,255,0.02)}
+  .dashboard.show{display:block;animation:fadeIn .5s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .small{font-size:13px;color:rgba(230,238,248,0.7)}
+  .hint{margin-top:8px;font-size:12px;color:rgba(230,238,248,0.5)}
+  .mic.active{box-shadow:0 6px 20px rgba(14,165,255,0.12);border-color:var(--accent)}
+  footer{margin-top:18px;text-align:center;color:rgba(230,238,248,0.45);font-size:12px}
+  @media(max-width:640px){.row{flex-direction:column}}
+</style>
+</head>
+<body>
+  <div class="wrap" role="main">
+    <h1>Hello Rafey — Voice Unlock Demo</h1>
+    <p class="lead">Type password or use voice. Agar match hua → animation + voice bolayega "OK boss" aur dashboard open ho jayega.</p>
+
+    <div class="row">
+      <div class="card">
+        <label for="pwdInput">Type Password</label>
+        <input id="pwdInput" type="password" placeholder="Type password here" autocomplete="off" />
+        <div class="controls">
+          <button id="enterBtn">Enter</button>
+          <button id="showBtn" class="btn-ghost">Show/Hide</button>
+        </div>
+        <div class="status" id="typedStatus">Status: waiting</div>
+      </div>
+
+      <div class="card">
+        <label>Or say password (voice)</label>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div id="micBtn" class="mic" title="Click to start voice recognition">
+            <svg id="micIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a7 7 0 0 1-14 0"/></svg>
+            <span id="micLabel">Start mic</span>
+          </div>
+          <div style="flex:1">
+            <input id="voiceTranscript" type="text" placeholder="Recognized text will appear here" readonly />
+            <div class="hint">Tip: Speak clearly. Supported best in Chrome/Edge.</div>
+          </div>
+        </div>
+        <div class="status" id="voiceStatus">Voice: idle</div>
+      </div>
+    </div>
+
+    <div class="bubble" aria-live="polite">
+      <div id="greetArea" style="text-align:center">
+        <div class="hello" id="helloText">Welcome.</div>
+        <div class="ok-wrap">
+          <div id="okBubble" class="ok-bubble">OK, boss</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard" id="dashboard">
+      <h3 style="margin:0 0 8px">Your Dashboard</h3>
+      <p class="small">Yahan tu apna real content rakh sakta hai — project list, quick tools, templates, etc.</p>
+      <ul>
+        <li>Quick button: <strong>Generate script</strong></li>
+        <li>Quick button: <strong>Editing checklist</strong></li>
+        <li>Quick button: <strong>Send client mail</strong></li>
+      </ul>
+    </div>
+
+    <footer>Demo — client-side only. For real auth use server-side.</footer>
+  </div>
+
+<script>
+/* ============================
+   CONFIG: change password here
+   ============================ */
+const SECRET_PASSWORD = "rafey123"; // CHANGE THIS for your demo
+
+/* Helper elements */
+const pwdInput = document.getElementById('pwdInput');
+const enterBtn = document.getElementById('enterBtn');
+const showBtn = document.getElementById('showBtn');
+const typedStatus = document.getElementById('typedStatus');
+
+const micBtn = document.getElementById('micBtn');
+const micLabel = document.getElementById('micLabel');
+const voiceStatus = document.getElementById('voiceStatus');
+const voiceTranscript = document.getElementById('voiceTranscript');
+
+const helloText = document.getElementById('helloText');
+const okBubble = document.getElementById('okBubble');
+const dashboard = document.getElementById('dashboard');
+
+/* Basic typed-password flow */
+enterBtn.addEventListener('click', ()=>{
+  const val = pwdInput.value.trim();
+  if(!val){ typedStatus.textContent = "Status: enter password"; return; }
+  typedStatus.textContent = "Status: checking…";
+  setTimeout(()=>{
+    if(val === SECRET_PASSWORD){
+      typedStatus.textContent = "Status: unlocked";
+      unlockSequence();
+    } else {
+      typedStatus.textContent = "Status: wrong password";
+      nmShake(pwdInput);
+    }
+  }, 350);
+});
+
+showBtn.addEventListener('click', ()=>{
+  pwdInput.type = pwdInput.type === 'password' ? 'text' : 'password';
+});
+
+/* Simple UI shake */
+function nmShake(el){
+  el.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}], {duration:300});
+}
+
+/* Unlock sequence: greeting, animation, speech, open dashboard */
+function unlockSequence(){
+  helloText.textContent = "Hello Rafey";
+  // show OK bubble with animation
+  okBubble.classList.remove('show');
+  void okBubble.offsetWidth;
+  okBubble.classList.add('show');
+
+  // speak "OK boss" using speech synthesis
+  speakText("Ok boss, opening your dashboard.");
+
+  // after animation open dashboard
+  setTimeout(()=> {
+    dashboard.classList.add('show');
+    // subtle greeting highlight
+    dashboard.animate([{opacity:0, transform:'translateY(6px)'},{opacity:1, transform:'none'}], {duration:450, easing:'ease-out'});
+  }, 900);
+}
+
+/* Speech synthesis helper */
+function speakText(text){
+  if(!('speechSynthesis' in window)){
+    console.warn("Speech Synthesis not supported");
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US';
+  u.rate = 1;
+  u.pitch = 1.05;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
+/* ============================
+   Voice recognition (Web Speech API)
+   ============================ */
+let recognition = null;
+let recognizing = false;
+if(('webkitSpeechRecognition' in window) || ('SpeechRecognition' in window)){
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRec();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = ()=>{
+    recognizing = true;
+    micLabel.textContent = "Listening...";
+    micBtn.classList.add('active');
+    voiceStatus.textContent = "Voice: listening…";
+  };
+  recognition.onerror = (e)=>{
+    recognizing = false;
+    micLabel.textContent = "Start mic";
+    micBtn.classList.remove('active');
+    voiceStatus.textContent = "Voice: error ("+ (e.error || 'unknown') +")";
+  };
+  recognition.onend = ()=>{
+    recognizing = false;
+    micLabel.textContent = "Start mic";
+    micBtn.classList.remove('active');
+    if(voiceTranscript.value === '') voiceStatus.textContent = "Voice: idle";
+  };
+  recognition.onresult = (evt)=>{
+    const t = evt.results[0][0].transcript;
+    voiceTranscript.value = t;
+    voiceStatus.textContent = "Voice: got text";
+    // compare to password (case-insensitive, trimmed)
+    const spoken = t.trim().toLowerCase();
+    if(spoken === SECRET_PASSWORD.toLowerCase()){
+      voiceStatus.textContent = "Voice: password matched — unlocked";
+      unlockSequence();
+    } else {
+      voiceStatus.textContent = "Voice: password did NOT match";
+      nmShake(voiceTranscript);
+    }
+  };
+} else {
+  voiceStatus.textContent = "Voice: not supported in this browser";
+  micBtn.style.opacity = 0.7;
+  micBtn.title = "Voice not supported";
+}
+
+/* mic button */
+micBtn.addEventListener('click', ()=>{
+  if(!recognition){
+    alert("Voice recognition not supported in this browser. Use Chrome/Edge for best results.");
+    return;
+  }
+  if(recognizing){
+    recognition.stop();
+    return;
+  }
+  // start recognition
+  try {
+    recognition.start();
+    voiceTranscript.value = "";
+  } catch(err){
+    console.error(err);
+  }
+});
+
+/* Optional: allow Enter key in typed input */
+pwdInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') enterBtn.click();
+});
+
+/* Small accessibility: announce status changes */
+const statusObserver = new MutationObserver(()=>{ /* no-op but ensures aria-live works if needed */ });
+statusObserver.observe(typedStatus, {childList:true, subtree:true});
+
+/* End of script */
+</script>
+</body>
+</html>
+# This is a basic workflow to help you get started with Actions
+
+name: CI
+
+# Controls when the workflow will run
+on:
+  # Triggers the workflow on push or pull request events but only for the "main" branch
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+jobs:
+  # This workflow contains a single job called "build"
+  build:
+    # The type of runner that the job will run on
+    runs-on: ubuntu-latest
+
+    # Steps represent a sequence of tasks that will be executed as part of the job
+    steps:
+      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
+      - uses: actions/checkout@v4
+
+      # Runs a single command using the runners shell
+      - name: Run a one-line script
+        run: echo Hello, world!
+
+      # Runs a set of commands using the runners shell
+      - name: Run a multi-line script
+        run: |
+          echo Add other actions to build,
+          echo test, and deploy your project.
